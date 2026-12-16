@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import type { ClientSettings, GatewayTestResult, ProviderTestResult } from "../shared/types";
+import type { AuthStatus, ClientSettings, GatewayTestResult, ProviderTestResult, SubscriptionProvider } from "../shared/types";
 
 const DEFAULT_HTTP = "http://127.0.0.1:9998";
 
@@ -20,6 +20,46 @@ const STT_MODEL_PRESETS = [
 ];
 
 type TabKey = "llm" | "voice" | "safety";
+
+/** How the agent reaches a model: a plan login (Claude / ChatGPT), an API key, or an inference gateway. */
+type ConnMode = "claude" | "chatgpt" | "api" | "gateway";
+
+const SUBSCRIPTIONS: Record<"claude" | "chatgpt", {
+  provider: SubscriptionProvider;
+  title: string;
+  plan: string;
+  cli: string;
+  models: { value: string; label: string }[];
+  note: string;
+}> = {
+  claude: {
+    provider: "claude-code",
+    title: "Claude 구독",
+    plan: "Claude Pro · Max",
+    cli: "Claude Code",
+    models: [
+      { value: "sonnet", label: "Sonnet — 기본, 속도와 정확도 균형" },
+      { value: "opus", label: "Opus — 가장 정확, 느리고 사용량 큼" },
+      { value: "haiku", label: "Haiku — 가장 빠르고 가벼움" },
+    ],
+    note: "사용량은 Claude 플랜의 Agent SDK 크레딧에서 차감됩니다.",
+  },
+  chatgpt: {
+    provider: "codex",
+    title: "ChatGPT 구독",
+    plan: "ChatGPT Plus · Pro",
+    cli: "Codex CLI",
+    models: [{ value: "", label: "Codex 기본 모델" }],
+    note: "사용량은 ChatGPT 플랜의 Codex 한도에서 차감됩니다. 스텝마다 Codex 기본 프롬프트(약 2만 토큰, 대부분 캐시)가 붙어 Claude보다 한도를 빨리 씁니다.",
+  },
+};
+
+function modeFromSettings(s: ClientSettings): ConnMode {
+  if (s.gateway_url) return "gateway";
+  if (s.provider === "claude-code") return "claude";
+  if (s.provider === "codex") return "chatgpt";
+  return "api";
+}
 
 export function SettingsApp() {
   const [daemonHttp, setDaemonHttp] = useState(DEFAULT_HTTP);
@@ -52,7 +92,12 @@ export function SettingsApp() {
   const [autoOverlay, setAutoOverlay] = useState(true);
   const [recordTrajectory, setRecordTrajectory] = useState(false);
   const [localFastCommands, setLocalFastCommands] = useState(true);
-  const [useGateway, setUseGateway] = useState(false);
+  const [connMode, setConnMode] = useState<ConnMode>("claude");
+  const useGateway = connMode === "gateway";
+  const [subModel, setSubModel] = useState<Record<"claude" | "chatgpt", string>>({ claude: "sonnet", chatgpt: "" });
+  const [auth, setAuth] = useState<AuthStatus | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [loginMsg, setLoginMsg] = useState("");
   const [gatewayUrl, setGatewayUrl] = useState("");
   const [gatewayToken, setGatewayToken] = useState("");
   const [gatewayProfile, setGatewayProfile] = useState("auto");
@@ -80,7 +125,11 @@ export function SettingsApp() {
     setAutoOverlay(s.auto_overlay !== false);
     setRecordTrajectory(Boolean(s.record_trajectory));
     setLocalFastCommands(s.local_fast_commands !== false);
-    setUseGateway(Boolean(s.gateway_url));
+    const mode = modeFromSettings(s);
+    setConnMode(mode);
+    if (mode === "claude" || mode === "chatgpt") {
+      setSubModel((prev) => ({ ...prev, [mode]: s.model || "" }));
+    }
     setGatewayUrl(s.gateway_url || "");
     setGatewayProfile(s.gateway_profile || "auto");
   };
@@ -111,6 +160,54 @@ export function SettingsApp() {
       alive = false;
     };
   }, []);
+
+  const loadAuth = async (base = daemonHttp): Promise<AuthStatus | null> => {
+    setAuthBusy(true);
+    try {
+      const res = await fetch(`${base}/api/auth/status`);
+      const data = (await res.json()) as AuthStatus;
+      setAuth(data);
+      return data;
+    } catch {
+      return null;
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!loading && tab === "llm") void loadAuth();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, tab, daemonHttp]);
+
+  const handleLogin = async (provider: SubscriptionProvider) => {
+    setLoginMsg("터미널에서 로그인 창을 여는 중...");
+    try {
+      const res = await fetch(`${daemonHttp}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider }),
+      });
+      const data = (await res.json()) as { ok: boolean; error?: string };
+      if (!data.ok) {
+        setLoginMsg(data.error || "로그인 창을 열지 못했습니다");
+        return;
+      }
+      setLoginMsg("열린 터미널에서 브라우저 로그인을 마치면 자동으로 연결됩니다...");
+      // Poll until the CLI reports a login (up to 3 minutes).
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => window.setTimeout(r, 3000));
+        const next = await loadAuth();
+        if (next?.[provider]?.logged_in) {
+          setLoginMsg("로그인 완료 — 저장하면 바로 사용합니다");
+          return;
+        }
+      }
+      setLoginMsg("아직 로그인이 확인되지 않았습니다. 완료 후 '상태 새로고침'을 누르세요");
+    } catch (err) {
+      setLoginMsg(err instanceof Error ? err.message : "로그인 창을 열지 못했습니다");
+    }
+  };
 
   const handleTest = async () => {
     if (testing) return;
@@ -211,7 +308,11 @@ export function SettingsApp() {
         gateway_url: useGateway ? gatewayUrl.trim() : "",
         gateway_profile: gatewayProfile || "auto",
       };
-      if (!useGateway) {
+      if (connMode === "claude" || connMode === "chatgpt") {
+        patch.provider = SUBSCRIPTIONS[connMode].provider;
+        patch.model = subModel[connMode];
+        patch.realtime = false;
+      } else if (!useGateway) {
         patch.provider = "openai";
         patch.base_url = baseUrl.trim();
         patch.model = model.trim();
@@ -253,7 +354,7 @@ export function SettingsApp() {
       <header className="st-titlebar">
         <div className="st-brand">
           <span className="st-orb-dot" />
-          <span>OpenSkydive 설정</span>
+          <span>KO-OpenSkydive 설정</span>
         </div>
         <div className="st-win-actions">
           <button
@@ -282,7 +383,7 @@ export function SettingsApp() {
             className={`st-nav-item ${tab === "llm" ? "active" : ""}`}
             onClick={() => setTab("llm")}
           >
-            게이트웨이와 모델
+            모델 연결
           </button>
           <button
             type="button"
@@ -315,28 +416,102 @@ export function SettingsApp() {
             <>
               {tab === "llm" && (
                 <section className="st-section">
-                  <h2>연결 방식</h2>
-                  <div className="st-presets" style={{ marginBottom: 14 }}>
-                    <button
-                      type="button"
-                      className={`st-btn ${useGateway ? "primary" : "secondary"}`}
-                      onClick={() => {
-                        setUseGateway(true);
-                        if (!gatewayUrl.trim()) setGatewayUrl("ws://127.0.0.1:8780/gateway/v1/ws");
-                      }}
-                    >
-                      추론 게이트웨이 (주소만 입력)
-                    </button>
-                    <button
-                      type="button"
-                      className={`st-btn ${!useGateway ? "primary" : "secondary"}`}
-                      onClick={() => setUseGateway(false)}
-                    >
-                      LLM API 직접 연결
-                    </button>
+                  <h2>모델 연결</h2>
+                  <p className="st-desc">
+                    화면을 보고 조작할 AI 모델을 고르세요. 이미 쓰는 <strong>Claude·ChatGPT 구독</strong>으로 바로 연결하거나, API 키·게이트웨이로 연결할 수 있습니다.
+                  </p>
+                  <div className="st-modes" role="radiogroup" aria-label="모델 연결 방식">
+                    {(
+                      [
+                        { key: "claude", title: "Claude 구독", sub: "Pro · Max 로그인", status: auth?.["claude-code"] },
+                        { key: "chatgpt", title: "ChatGPT 구독", sub: "Plus · Pro 로그인", status: auth?.codex },
+                        { key: "api", title: "API 키", sub: "OpenAI 호환 · 로컬", status: undefined },
+                        { key: "gateway", title: "추론 게이트웨이", sub: "SGLang · vLLM", status: undefined },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={connMode === m.key}
+                        className={`st-mode ${connMode === m.key ? "active" : ""}`}
+                        onClick={() => {
+                          setConnMode(m.key);
+                          setLoginMsg("");
+                          if (m.key === "gateway" && !gatewayUrl.trim()) setGatewayUrl("ws://127.0.0.1:8780/gateway/v1/ws");
+                        }}
+                      >
+                        <span className="st-mode-title">
+                          {m.title}
+                          {m.status && (
+                            <span className={`st-dot ${m.status.logged_in ? "ok" : "off"}`} aria-label={m.status.logged_in ? "연결됨" : "로그인 필요"} />
+                          )}
+                        </span>
+                        <span className="st-mode-sub">{m.sub}</span>
+                      </button>
+                    ))}
                   </div>
 
-                  {useGateway ? (
+                  {(connMode === "claude" || connMode === "chatgpt") && (() => {
+                    const sub = SUBSCRIPTIONS[connMode];
+                    const st = auth?.[sub.provider];
+                    return (
+                      <>
+                        <div className="st-sub-card">
+                          <div className="st-sub-head">
+                            <div>
+                              <strong>{sub.plan}</strong>
+                              <span className="st-sub-via">{sub.cli} 로그인으로 연결 · API 키 불필요</span>
+                            </div>
+                            <span className={`st-badge ${st?.logged_in ? "ok" : ""}`}>
+                              {authBusy && !st ? "확인 중..." : st?.logged_in ? "연결됨" : st?.installed === false ? "CLI 미설치" : "로그인 필요"}
+                            </span>
+                          </div>
+                          {st && <p className="st-sub-detail">{st.detail}</p>}
+                          <div className="st-test-row">
+                            {st?.installed !== false && (
+                              <button
+                                type="button"
+                                className={`st-btn ${st?.logged_in ? "secondary" : "primary"}`}
+                                onClick={() => handleLogin(sub.provider)}
+                              >
+                                {st?.logged_in ? "다른 계정으로 로그인" : `${sub.title} 로그인`}
+                              </button>
+                            )}
+                            <button type="button" className="st-btn ghost" onClick={() => loadAuth()} disabled={authBusy}>
+                              {authBusy ? "확인 중..." : "상태 새로고침"}
+                            </button>
+                            {loginMsg && <span className="st-hint">{loginMsg}</span>}
+                          </div>
+                        </div>
+
+                        <div className="st-field">
+                          <label>모델</label>
+                          {connMode === "claude" ? (
+                            <select
+                              value={subModel.claude}
+                              onChange={(e) => setSubModel((prev) => ({ ...prev, claude: e.target.value }))}
+                            >
+                              {sub.models.map((m) => (
+                                <option key={m.value} value={m.value}>
+                                  {m.label}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              value={subModel.chatgpt}
+                              onChange={(e) => setSubModel((prev) => ({ ...prev, chatgpt: e.target.value }))}
+                              placeholder="비워 두면 Codex 기본 모델 사용"
+                            />
+                          )}
+                        </div>
+                        <p className="st-desc">{sub.note}</p>
+                      </>
+                    );
+                  })()}
+
+                  {connMode === "gateway" && (
                     <>
                       <p className="st-desc">
                         추론 게이트웨이(SGLang / vLLM / 클라우드 라우팅 게이트웨이 등)를 실행한 뒤 <strong>게이트웨이 주소만 입력하고 저장</strong>하면 됩니다. 클라이언트에는 모델 API Key가 필요 없습니다. <code>127.0.0.1:8780</code> 또는 <code>http://127.0.0.1:8780</code> 같은 짧은 형식도 되며, <code>/gateway/v1/ws</code>가 자동으로 붙습니다.
@@ -402,7 +577,8 @@ export function SettingsApp() {
                         )}
                       </div>
                     </>
-                  ) : (
+                  )}
+                  {connMode === "api" && (
                     <>
                       <p className="st-desc">
                         <strong>이미지 인식(Vision)을 지원하는</strong> OpenAI-Compatible API 주소와 Key(GPT-4.1, Claude, Gemini, Qwen-VL 중계 또는 로컬 Ollama 등)를 입력하면 데스크톱을 조작할 수 있습니다.
@@ -615,7 +791,7 @@ export function SettingsApp() {
                         checked={focusGuard}
                         onChange={(e) => setFocusGuard(e.target.checked)}
                       />
-                      <span>전면 포커스 보호 (OpenSkydive 자체 창에 텍스트가 잘못 입력되는 것을 방지)</span>
+                      <span>전면 포커스 보호 (KO-OpenSkydive 자체 창에 텍스트가 잘못 입력되는 것을 방지)</span>
                     </label>
                     <label className="st-toggle">
                       <input

@@ -32,7 +32,13 @@ PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
         "model": "sonnet",
         "base_url": "",
         "api_key_env": "",
-        "label": "Claude Code (subscription login, no API key)",
+        "label": "Claude subscription (Claude Code login, no API key)",
+    },
+    "codex": {
+        "model": "",
+        "base_url": "",
+        "api_key_env": "",
+        "label": "ChatGPT subscription (Codex CLI login, no API key)",
     },
     "gemini": {
         "model": "gemini-2.5-flash",

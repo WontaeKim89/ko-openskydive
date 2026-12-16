@@ -1,8 +1,8 @@
 #!/bin/bash
-# Called by OpenSkydive.app on every launch: update to the latest main, refresh only the
+# Called by KO-OpenSkydive.app on every launch: update to the latest main, refresh only the
 # dependencies that changed, then start the Electron HUD (which spawns the daemon).
 # Never blocks launch: offline, dirty tree, or a non-main branch just skips the update.
-# Expects REPO, OPENSKYDIVE_PROVIDER, OPENSKYDIVE_CLAUDE_BIN from the app's launcher.
+# Expects REPO and OPENSKYDIVE_CLAUDE_BIN from the app's launcher; the provider comes from Settings.
 set -u
 
 REPO="${REPO:?}"
@@ -12,7 +12,7 @@ mkdir -p "$HOME/.openskydive"
 exec >>"$LOG" 2>&1
 echo "---- $(date '+%F %T') launch"
 
-notify() { osascript -e "display notification \"$1\" with title \"OpenSkydive\"" >/dev/null 2>&1 || true; }
+notify() { osascript -e "display notification \"$1\" with title \"KO-OpenSkydive\"" >/dev/null 2>&1 || true; }
 # ponytail: perl alarm because macOS ships no `timeout`; 5s keeps a dead network from stalling launch
 with_timeout() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 

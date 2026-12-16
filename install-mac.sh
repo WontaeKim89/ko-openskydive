@@ -1,17 +1,18 @@
 #!/bin/bash
-# One-shot macOS installer: sets up Python + Electron deps and creates ~/Applications/OpenSkydive.app.
-# After this, open "OpenSkydive" from Spotlight/Launchpad like any other app.
+# One-shot macOS installer for KO-OpenSkydive (Korean fork of wr-web/openskydive with Claude / ChatGPT
+# subscription login). Sets up Python + Electron deps and creates ~/Applications/KO-OpenSkydive.app;
+# after this, open "KO-OpenSkydive" from Spotlight/Launchpad like any other app.
 #
 #   ./install-mac.sh                                  # from a checkout
-#   curl -fsSL https://raw.githubusercontent.com/WontaeKim89/openskydive/main/install-mac.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/WontaeKim89/ko-openskydive/main/install-mac.sh | bash
 #
 # Env: PROVIDER (default claude-code), OPENSKYDIVE_SRC (app source copy, default ~/.openskydive/src), APP_DIR (default ~/Applications)
 # Safe to re-run: it updates deps and rebuilds the app.
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-https://github.com/WontaeKim89/openskydive}"
+REPO_URL="${REPO_URL:-https://github.com/WontaeKim89/ko-openskydive}"
 PROVIDER="${PROVIDER:-claude-code}"
-APP="${APP_DIR:-$HOME/Applications}/OpenSkydive.app"
+APP="${APP_DIR:-$HOME/Applications}/KO-OpenSkydive.app"
 export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -42,11 +43,10 @@ git -C "$REPO" remote set-url origin "$REPO_URL"
 
 # 2. Prerequisites.
 command -v npm >/dev/null || die "Node.js not found (brew install node)"
-if [ "$PROVIDER" = "claude-code" ]; then
-  CLAUDE_BIN="$(command -v claude || true)"
-  [ -n "$CLAUDE_BIN" ] || die "claude CLI not found — install Claude Code and run 'claude' once to log in"
-else
-  CLAUDE_BIN=""
+CLAUDE_BIN="$(command -v claude || true)"   # Claude Pro/Max subscription
+CODEX_BIN="$(command -v codex || true)"     # ChatGPT Plus/Pro subscription
+if [ -z "$CLAUDE_BIN$CODEX_BIN" ]; then
+  echo "note: neither claude nor codex CLI found — subscriptions unavailable, API keys still work."
 fi
 
 # 3. Python venv + package.
@@ -69,14 +69,14 @@ ELECTRON="$REPO/desktop/node_modules/electron/dist/Electron.app/Contents/MacOS/E
 
 # 5. App bundle: a thin launcher; the HUD spawns the local daemon and stops it on quit.
 say "creating $APP"
-rm -rf "$APP"
+rm -rf "$APP" "$(dirname "$APP")/OpenSkydive.app"   # also drop the pre-rename app
 mkdir -p "$APP/Contents/MacOS"
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>OpenSkydive</string>
-  <key>CFBundleIdentifier</key><string>local.openskydive.launcher</string>
+  <key>CFBundleName</key><string>KO-OpenSkydive</string>
+  <key>CFBundleIdentifier</key><string>local.ko-openskydive.launcher</string>
   <key>CFBundleExecutable</key><string>launcher</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
@@ -92,18 +92,29 @@ cat > "$APP/Contents/MacOS/launcher" <<EOF
 #!/bin/bash
 export PATH="$TOOL_PATH:\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export REPO="$REPO"
-export OPENSKYDIVE_PROVIDER="$PROVIDER"
 export OPENSKYDIVE_CLAUDE_BIN="$CLAUDE_BIN"
+export OPENSKYDIVE_CODEX_BIN="$CODEX_BIN"
 exec /bin/bash "$REPO/desktop/launch-mac.sh"
 EOF
 chmod +x "$APP/Contents/MacOS/launcher"
+# Seed the provider only on first install; afterwards the Settings window owns this choice.
+"$REPO/.venv/bin/python" - "$PROVIDER" <<'PY'
+import json, sys
+from pathlib import Path
+cfg = Path.home() / ".openskydive" / "config.json"
+data = json.loads(cfg.read_text()) if cfg.exists() else {}
+if not data.get("provider"):
+    data["provider"] = sys.argv[1]
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text(json.dumps(data, indent=2))
+PY
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
 
 cat <<EOF
 
 ✅ Installed $APP (provider: $PROVIDER)
 
-  Open:   Spotlight (⌘ Space) → "OpenSkydive"
+  Open:   Spotlight (⌘ Space) → "KO-OpenSkydive"
   First run: allow Screen Recording + Accessibility for "Electron"
              (System Settings → Privacy & Security), then reopen the app.
   Keys:   ⌘/Ctrl+Shift+Space type · Ctrl+Shift+V voice · Esc Esc stop
