@@ -128,6 +128,13 @@ claude                                                # once, to log in
 python -m openskydive serve --provider claude-code    # model defaults to `sonnet`; add --model haiku for cheaper steps
 ```
 
+**macOS app (one-shot install):** builds `~/Applications/OpenSkydive.app`, which you then open from Spotlight like any app. Needs Node.js, `uv` or Python 3.10+, and a logged-in `claude`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WontaeKim89/openskydive/main/install-mac.sh | bash
+# or, from a checkout: ./install-mac.sh   (re-run to update)
+```
+
 ## CLI Reference
 
 ```bash
