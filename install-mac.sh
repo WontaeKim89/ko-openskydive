@@ -5,7 +5,7 @@
 #   ./install-mac.sh                                  # from a checkout
 #   curl -fsSL https://raw.githubusercontent.com/WontaeKim89/openskydive/main/install-mac.sh | bash
 #
-# Env: PROVIDER (default claude-code), OPENSKYDIVE_SRC (clone dir when piped), APP_DIR (default ~/Applications)
+# Env: PROVIDER (default claude-code), OPENSKYDIVE_SRC (app source copy, default ~/.openskydive/src), APP_DIR (default ~/Applications)
 # Safe to re-run: it updates deps and rebuilds the app.
 set -euo pipefail
 
@@ -19,15 +19,26 @@ die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 [ "$(uname)" = "Darwin" ] || die "macOS only"
 
-# 1. Source: this checkout, or clone when run through curl | bash.
+# 1. Source. The app always runs from its own copy in ~/.openskydive/src, never from a dev checkout:
+#    apps opened from Finder may not read ~/Desktop or ~/Documents (macOS privacy), and the copy's
+#    main branch stays clean so every launch can auto-update it from REPO_URL.
+command -v git >/dev/null || die "git not found (xcode-select --install)"
+REPO="${OPENSKYDIVE_SRC:-$HOME/.openskydive/src}"
+CHECKOUT=""
 if [ -f "${BASH_SOURCE[0]:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/pyproject.toml" ]; then
-  REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-else
-  REPO="${OPENSKYDIVE_SRC:-$HOME/.openskydive/src}"
-  command -v git >/dev/null || die "git not found (xcode-select --install)"
-  if [ -d "$REPO/.git" ]; then say "updating $REPO"; git -C "$REPO" pull --ff-only
-  else say "cloning into $REPO"; git clone --depth 1 "$REPO_URL" "$REPO"; fi
+  CHECKOUT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
+SEED="${CHECKOUT:-$REPO_URL}"   # a checkout seeds its unpushed main commits too
+if [ -d "$REPO/.git" ]; then
+  say "updating $REPO"
+  git -C "$REPO" fetch -q "$SEED" main && git -C "$REPO" merge -q --ff-only FETCH_HEAD \
+    || die "$REPO has diverged from $SEED main — move it aside and re-run"
+else
+  say "copying source into $REPO"
+  mkdir -p "$(dirname "$REPO")"
+  git clone -q -b main "$SEED" "$REPO"
+fi
+git -C "$REPO" remote set-url origin "$REPO_URL"
 
 # 2. Prerequisites.
 command -v npm >/dev/null || die "Node.js not found (brew install node)"
@@ -74,16 +85,16 @@ cat > "$APP/Contents/Info.plist" <<EOF
 EOF
 
 # Apps opened from Finder get a bare PATH and no shell profile, so bake in absolute paths.
+# The real launch logic (auto-update + start) lives in the repo so it updates with git pull.
+TOOL_PATH="$(dirname "$(command -v npm)"):$(dirname "$(command -v git)")"
+command -v uv >/dev/null && TOOL_PATH="$TOOL_PATH:$(dirname "$(command -v uv)")"
 cat > "$APP/Contents/MacOS/launcher" <<EOF
 #!/bin/bash
-export PATH="\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH"
-export PYTHONPATH="$REPO"   # ponytail: macOS can re-hide the editable .pth (Py3.12 skips hidden .pth)
-export OPENSKYDIVE_PYTHON="$REPO/.venv/bin/python"
+export PATH="$TOOL_PATH:\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+export REPO="$REPO"
 export OPENSKYDIVE_PROVIDER="$PROVIDER"
 export OPENSKYDIVE_CLAUDE_BIN="$CLAUDE_BIN"
-mkdir -p "\$HOME/.openskydive"
-cd "$REPO/desktop"
-exec "$ELECTRON" . >>"\$HOME/.openskydive/app.log" 2>&1
+exec /bin/bash "$REPO/desktop/launch-mac.sh"
 EOF
 chmod +x "$APP/Contents/MacOS/launcher"
 codesign --force --sign - "$APP" >/dev/null 2>&1 || true
@@ -97,6 +108,7 @@ cat <<EOF
              (System Settings → Privacy & Security), then reopen the app.
   Keys:   ⌘/Ctrl+Shift+Space type · Ctrl+Shift+V voice · Esc Esc stop
   Quit:   menu-bar tray icon → Quit (the background daemon stops too)
+  Update: automatic — every launch pulls the latest main (skipped when offline,
+          on another branch, or with local changes; OPENSKYDIVE_NO_UPDATE=1 to disable)
   Logs:   ~/.openskydive/app.log
-  Update: re-run this installer
 EOF
