@@ -134,7 +134,7 @@ export class VoiceAudioPipeline {
   async start(opts?: AudioCaptureOptions): Promise<void> {
     if (this.running) return;
     if (!navigator.mediaDevices?.getUserMedia) {
-      this.callbacks.onError?.("当前环境不支持麦克风录音。");
+      this.callbacks.onError?.("현재 환경에서는 마이크 녹음을 지원하지 않습니다.");
       return;
     }
     this.streamOnly = Boolean(opts?.streamOnly);

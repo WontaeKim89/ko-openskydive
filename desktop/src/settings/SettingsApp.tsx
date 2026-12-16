@@ -7,9 +7,9 @@ const LLM_PRESETS = [
   { label: "DeepSeek", base_url: "https://api.deepseek.com/v1", model: "deepseek-flash" },
   { label: "OpenAI", base_url: "https://api.openai.com/v1", model: "gpt-4.1" },
   { label: "OpenRouter", base_url: "https://openrouter.ai/api/v1", model: "openai/gpt-4.1" },
-  { label: "阿里云百炼 (Qwen-VL)", base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max" },
-  { label: "Gemini (OpenAI兼容)", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
-  { label: "Ollama 本地", base_url: "http://127.0.0.1:11434/v1", model: "qwen2.5vl:7b" },
+  { label: "알리바바 클라우드 Bailian (Qwen-VL)", base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-vl-max" },
+  { label: "Gemini (OpenAI 호환)", base_url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.5-flash" },
+  { label: "Ollama 로컬", base_url: "http://127.0.0.1:11434/v1", model: "qwen2.5vl:7b" },
 ];
 
 const STT_MODEL_PRESETS = [
@@ -116,7 +116,7 @@ export function SettingsApp() {
     if (testing) return;
     setTesting(true);
     setTestOk(null);
-    setTestMsg("正在测试连接并拉取模型列表...");
+    setTestMsg("연결을 테스트하고 모델 목록을 가져오는 중...");
     try {
       const res = await fetch(`${daemonHttp}/api/provider/test`, {
         method: "POST",
@@ -130,16 +130,16 @@ export function SettingsApp() {
       setTestOk(Boolean(data.ok));
       if (data.ok) {
         setAvailableModels(data.models || []);
-        setTestMsg(`连接成功 · ${data.latency_ms} ms · ${data.models.length} 个模型可用`);
+        setTestMsg(`연결 성공 · ${data.latency_ms} ms · 사용 가능한 모델 ${data.models.length}개`);
         if (!model.trim() && data.models.length > 0) {
           setModel(data.models[0]);
         }
       } else {
-        setTestMsg(data.error || `连接失败 (HTTP ${data.status})`);
+        setTestMsg(data.error || `연결 실패 (HTTP ${data.status})`);
       }
     } catch (err) {
       setTestOk(false);
-      setTestMsg(err instanceof Error ? err.message : "无法连接到本地服务");
+      setTestMsg(err instanceof Error ? err.message : "로컬 서비스에 연결할 수 없습니다");
     } finally {
       setTesting(false);
     }
@@ -150,12 +150,12 @@ export function SettingsApp() {
     const raw = gatewayUrl.trim();
     if (!raw) {
       setGwTestOk(false);
-      setGwTestMsg("请先输入网关地址（如 127.0.0.1:8780）");
+      setGwTestMsg("먼저 게이트웨이 주소를 입력하세요 (예: 127.0.0.1:8780)");
       return;
     }
     setGwTesting(true);
     setGwTestOk(null);
-    setGwTestMsg("正在检测网关连通性与握手...");
+    setGwTestMsg("게이트웨이 연결과 핸드셰이크를 확인하는 중...");
     try {
       const res = await fetch(`${daemonHttp}/api/gateway/test`, {
         method: "POST",
@@ -172,13 +172,13 @@ export function SettingsApp() {
       }
       if (data.ok) {
         const modes = (data.modes || []).join(" / ") || "step";
-        setGwTestMsg(`网关连接成功 · ${data.latency_ms} ms · 模式: ${modes}`);
+        setGwTestMsg(`게이트웨이 연결 성공 · ${data.latency_ms} ms · 모드: ${modes}`);
       } else {
-        setGwTestMsg(data.error || "网关连接失败，请确认网关已启动");
+        setGwTestMsg(data.error || "게이트웨이 연결 실패. 게이트웨이가 실행 중인지 확인하세요");
       }
     } catch (err) {
       setGwTestOk(false);
-      setGwTestMsg(err instanceof Error ? err.message : "无法连接到本地客户端服务");
+      setGwTestMsg(err instanceof Error ? err.message : "로컬 클라이언트 서비스에 연결할 수 없습니다");
     } finally {
       setGwTesting(false);
     }
@@ -188,12 +188,12 @@ export function SettingsApp() {
     if (saving) return;
     if (useGateway && !gatewayUrl.trim()) {
       setSaveErr(true);
-      setSaveMsg("请填写网关地址（例如 127.0.0.1:8780）");
+      setSaveMsg("게이트웨이 주소를 입력하세요 (예: 127.0.0.1:8780)");
       return;
     }
     setSaving(true);
     setSaveErr(false);
-    setSaveMsg("保存中...");
+    setSaveMsg("저장 중...");
     try {
       const patch: Record<string, unknown> = {
         stt_base_url: sttBaseUrl.trim(),
@@ -230,18 +230,18 @@ export function SettingsApp() {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: res.statusText }));
-        throw new Error(err.error || "保存失败");
+        throw new Error(err.error || "저장 실패");
       }
       const next = (await res.json()) as ClientSettings;
       hydrate(next);
       setApiKey("");
       setSttApiKey("");
       setGatewayToken("");
-      setSaveMsg(useGateway ? "网关配置已保存并立即生效" : "设置已保存并立即生效");
+      setSaveMsg(useGateway ? "게이트웨이 설정을 저장했고 바로 적용됩니다" : "설정을 저장했고 바로 적용됩니다");
       window.setTimeout(() => setSaveMsg(""), 2600);
     } catch (err) {
       setSaveErr(true);
-      setSaveMsg(err instanceof Error ? err.message : "保存失败");
+      setSaveMsg(err instanceof Error ? err.message : "저장 실패");
     } finally {
       setSaving(false);
     }
@@ -253,14 +253,14 @@ export function SettingsApp() {
       <header className="st-titlebar">
         <div className="st-brand">
           <span className="st-orb-dot" />
-          <span>OpenSkydive 设置</span>
+          <span>OpenSkydive 설정</span>
         </div>
         <div className="st-win-actions">
           <button
             type="button"
             className="st-win-btn"
             onClick={() => window.skydiveShell?.minimizeSettings()}
-            title="最小化"
+            title="최소화"
           >
             —
           </button>
@@ -268,7 +268,7 @@ export function SettingsApp() {
             type="button"
             className="st-win-btn close"
             onClick={() => window.skydiveShell?.closeSettings()}
-            title="关闭设置窗口"
+            title="설정 창 닫기"
           >
             ✕
           </button>
@@ -282,21 +282,21 @@ export function SettingsApp() {
             className={`st-nav-item ${tab === "llm" ? "active" : ""}`}
             onClick={() => setTab("llm")}
           >
-            网关与模型
+            게이트웨이와 모델
           </button>
           <button
             type="button"
             className={`st-nav-item ${tab === "voice" ? "active" : ""}`}
             onClick={() => setTab("voice")}
           >
-            语音输入与播报
+            음성 입력과 읽어주기
           </button>
           <button
             type="button"
             className={`st-nav-item ${tab === "safety" ? "active" : ""}`}
             onClick={() => setTab("safety")}
           >
-            安全与高级
+            보안 및 고급
           </button>
           <div className="st-nav-spacer" />
           <button
@@ -304,18 +304,18 @@ export function SettingsApp() {
             className="st-nav-link"
             onClick={() => window.skydiveShell?.openInspector()}
           >
-            Web 调试台 ↗
+            Web 디버그 콘솔 ↗
           </button>
         </nav>
 
         <main className="st-content">
           {loading ? (
-            <div className="st-loading">正在加载配置...</div>
+            <div className="st-loading">설정을 불러오는 중...</div>
           ) : (
             <>
               {tab === "llm" && (
                 <section className="st-section">
-                  <h2>连接方式</h2>
+                  <h2>연결 방식</h2>
                   <div className="st-presets" style={{ marginBottom: 14 }}>
                     <button
                       type="button"
@@ -325,21 +325,21 @@ export function SettingsApp() {
                         if (!gatewayUrl.trim()) setGatewayUrl("ws://127.0.0.1:8780/gateway/v1/ws");
                       }}
                     >
-                      推理网关（只需填地址）
+                      추론 게이트웨이 (주소만 입력)
                     </button>
                     <button
                       type="button"
                       className={`st-btn ${!useGateway ? "primary" : "secondary"}`}
                       onClick={() => setUseGateway(false)}
                     >
-                      直连大模型 API
+                      LLM API 직접 연결
                     </button>
                   </div>
 
                   {useGateway ? (
                     <>
                       <p className="st-desc">
-                        启动好推理网关（如 SGLang / vLLM / 云端路由网关）后，<strong>只需填写网关地址并保存</strong>即可，客户端无需配置任何模型 API Key。支持简写如 <code>127.0.0.1:8780</code> 或 <code>http://127.0.0.1:8780</code>，会自动补全为 <code>/gateway/v1/ws</code>。
+                        추론 게이트웨이(SGLang / vLLM / 클라우드 라우팅 게이트웨이 등)를 실행한 뒤 <strong>게이트웨이 주소만 입력하고 저장</strong>하면 됩니다. 클라이언트에는 모델 API Key가 필요 없습니다. <code>127.0.0.1:8780</code> 또는 <code>http://127.0.0.1:8780</code> 같은 짧은 형식도 되며, <code>/gateway/v1/ws</code>가 자동으로 붙습니다.
                       </p>
 
                       <div className="st-presets">
@@ -348,40 +348,40 @@ export function SettingsApp() {
                           className="st-chip"
                           onClick={() => setGatewayUrl("ws://127.0.0.1:8780/gateway/v1/ws")}
                         >
-                          本机默认 (127.0.0.1:8780)
+                          이 PC 기본값 (127.0.0.1:8780)
                         </button>
                       </div>
 
                       <div className="st-field">
-                        <label>网关地址 (Gateway URL)</label>
+                        <label>게이트웨이 주소 (Gateway URL)</label>
                         <input
                           value={gatewayUrl}
                           onChange={(e) => setGatewayUrl(e.target.value)}
-                          placeholder="127.0.0.1:8780 或 ws://127.0.0.1:8780/gateway/v1/ws"
+                          placeholder="127.0.0.1:8780 또는 ws://127.0.0.1:8780/gateway/v1/ws"
                         />
                       </div>
 
                       <div className="st-grid-2">
                         <div className="st-field">
                           <label>
-                            Gateway Token（可选）{" "}
-                            {settings?.has_gateway_token && <span className="st-badge">已保存</span>}
+                            Gateway Token (선택){" "}
+                            {settings?.has_gateway_token && <span className="st-badge">저장됨</span>}
                           </label>
                           <input
                             type="password"
                             value={gatewayToken}
                             onChange={(e) => setGatewayToken(e.target.value)}
-                            placeholder={settings?.has_gateway_token ? "••••••••（留空保持不变）" : "网关未设鉴权可留空"}
+                            placeholder={settings?.has_gateway_token ? "•••••••• (비워 두면 기존 값 유지)" : "게이트웨이에 인증이 없으면 비워 두세요"}
                           />
                         </div>
                         <div className="st-field">
-                          <label>路由模式 (Profile)</label>
+                          <label>라우팅 모드 (Profile)</label>
                           <select value={gatewayProfile} onChange={(e) => setGatewayProfile(e.target.value)}>
-                            <option value="auto">auto — 自动选择最优路由</option>
-                            <option value="realtime">realtime — 全双工实时优先</option>
-                            <option value="local-realtime">local-realtime — 本地低延迟优先</option>
-                            <option value="low-latency">low-latency — 极速优先</option>
-                            <option value="step">step — 常规分步模式</option>
+                            <option value="auto">auto — 최적 경로 자동 선택</option>
+                            <option value="realtime">realtime — 전이중 실시간 우선</option>
+                            <option value="local-realtime">local-realtime — 로컬 저지연 우선</option>
+                            <option value="low-latency">low-latency — 최고 속도 우선</option>
+                            <option value="step">step — 일반 단계별 모드</option>
                           </select>
                         </div>
                       </div>
@@ -393,7 +393,7 @@ export function SettingsApp() {
                           onClick={handleTestGateway}
                           disabled={gwTesting}
                         >
-                          {gwTesting ? "检测中..." : "测试网关连接"}
+                          {gwTesting ? "확인 중..." : "게이트웨이 연결 테스트"}
                         </button>
                         {gwTestMsg && (
                           <span className={`st-hint ${gwTestOk === true ? "ok" : gwTestOk === false ? "err" : ""}`}>
@@ -405,7 +405,7 @@ export function SettingsApp() {
                   ) : (
                     <>
                       <p className="st-desc">
-                        填入任意<strong>支持视觉识图（Vision）</strong>的 OpenAI-Compatible API 地址与 Key（如 GPT-4.1、Claude、Gemini、Qwen-VL 中转或本地 Ollama）即可操控桌面。
+                        <strong>이미지 인식(Vision)을 지원하는</strong> OpenAI-Compatible API 주소와 Key(GPT-4.1, Claude, Gemini, Qwen-VL 중계 또는 로컬 Ollama 등)를 입력하면 데스크톱을 조작할 수 있습니다.
                       </p>
 
                       <div className="st-presets">
@@ -437,19 +437,19 @@ export function SettingsApp() {
                         <label>
                           API Key{" "}
                           <span className="st-badge">
-                            {settings?.has_api_key ? "已保存" : "未设置（本地模型可留空）"}
+                            {settings?.has_api_key ? "저장됨" : "미설정 (로컬 모델은 비워 둬도 됨)"}
                           </span>
                         </label>
                         <input
                           type="password"
                           value={apiKey}
                           onChange={(e) => setApiKey(e.target.value)}
-                          placeholder={settings?.has_api_key ? "••••••••（留空保持不变）" : "sk-..."}
+                          placeholder={settings?.has_api_key ? "•••••••• (비워 두면 기존 값 유지)" : "sk-..."}
                         />
                       </div>
 
                       <div className="st-field">
-                        <label>视觉模型 Model ID</label>
+                        <label>비전 모델 Model ID</label>
                         <input
                           list="st-model-list"
                           value={model}
@@ -470,7 +470,7 @@ export function SettingsApp() {
                           onClick={handleTest}
                           disabled={testing}
                         >
-                          {testing ? "测试中..." : "测试连接并拉取模型"}
+                          {testing ? "테스트 중..." : "연결 테스트 및 모델 가져오기"}
                         </button>
                         {testMsg && (
                           <span className={`st-hint ${testOk === true ? "ok" : testOk === false ? "err" : ""}`}>
@@ -485,10 +485,10 @@ export function SettingsApp() {
 
               {tab === "voice" && (
                 <section className="st-section">
-                  <h2>语音输入（OpenAI Whisper 兼容）</h2>
+                  <h2>음성 입력 (OpenAI Whisper 호환)</h2>
                   <p className="st-desc">
-                    默认直接复用「大模型 API」的 Base URL 与 API Key 调用 <code>/audio/transcriptions</code>。
-                    如果主模型接口不支持语音转文字，可在下方单独填写 Groq / OpenAI / 硅基流动 / 本地 Whisper 地址。
+                    기본적으로 "LLM API"의 Base URL과 API Key를 그대로 사용해 <code>/audio/transcriptions</code>를 호출합니다.
+                    주 모델 API가 음성 인식을 지원하지 않으면 아래에 Groq / OpenAI / SiliconFlow / 로컬 Whisper 주소를 따로 입력하세요.
                   </p>
 
                   <div className="st-presets">
@@ -506,7 +506,7 @@ export function SettingsApp() {
 
                   <div className="st-grid-2">
                     <div className="st-field">
-                      <label>语音识别模型 (STT Model)</label>
+                      <label>음성 인식 모델 (STT Model)</label>
                       <input
                         value={sttModel}
                         onChange={(e) => setSttModel(e.target.value)}
@@ -514,18 +514,18 @@ export function SettingsApp() {
                       />
                     </div>
                     <div className="st-field">
-                      <label>识别语言</label>
+                      <label>인식 언어</label>
                       <select value={voiceLang} onChange={(e) => setVoiceLang(e.target.value)}>
-                        <option value="">自动检测</option>
-                        <option value="zh">中文 (zh)</option>
+                        <option value="">자동 감지</option>
+                        <option value="zh">중국어 (zh)</option>
                         <option value="en">English (en)</option>
-                        <option value="ja">日本語 (ja)</option>
+                        <option value="ja">일본어 (ja)</option>
                       </select>
                     </div>
                   </div>
 
                   <div className="st-field">
-                    <label>独立 STT Base URL（可选，留空则复用大模型 API 地址）</label>
+                    <label>별도 STT Base URL (선택, 비우면 LLM API 주소 사용)</label>
                     <input
                       value={sttBaseUrl}
                       onChange={(e) => setSttBaseUrl(e.target.value)}
@@ -535,8 +535,8 @@ export function SettingsApp() {
 
                   <div className="st-field">
                     <label>
-                      独立 STT API Key（可选）{" "}
-                      {settings?.has_stt_api_key && <span className="st-badge">已单独保存</span>}
+                      별도 STT API Key (선택){" "}
+                      {settings?.has_stt_api_key && <span className="st-badge">별도 저장됨</span>}
                     </label>
                     <input
                       type="password"
@@ -544,8 +544,8 @@ export function SettingsApp() {
                       onChange={(e) => setSttApiKey(e.target.value)}
                       placeholder={
                         settings?.has_stt_api_key
-                          ? "••••••••（留空保持不变）"
-                          : "留空则复用上方大模型 API Key"
+                          ? "•••••••• (비워 두면 기존 값 유지)"
+                          : "비우면 위의 LLM API Key 사용"
                       }
                     />
                   </div>
@@ -557,7 +557,7 @@ export function SettingsApp() {
                         checked={voiceAutoSend}
                         onChange={(e) => setVoiceAutoSend(e.target.checked)}
                       />
-                      <span>语音识别完成后自动发送执行（取消勾选则仅填入输入框）</span>
+                      <span>음성 인식 후 자동으로 보내서 실행 (체크 해제 시 입력창에만 채움)</span>
                     </label>
                     <label className="st-toggle">
                       <input
@@ -565,19 +565,19 @@ export function SettingsApp() {
                         checked={voiceTts}
                         onChange={(e) => setVoiceTts(e.target.checked)}
                       />
-                      <span>任务完成或提问时朗读回复（TTS）</span>
+                      <span>작업 완료나 질문 시 답변 읽어주기 (TTS)</span>
                     </label>
                   </div>
 
                   <div className="st-shortcut-card">
                     <div>
-                      <kbd>Ctrl+Shift+V</kbd> 开始 / 停止语音输入（说完停顿 1.5 秒自动转写）
+                      <kbd>Ctrl+Shift+V</kbd> 음성 입력 시작 / 중지 (말을 멈추고 1.5초 뒤 자동 받아쓰기)
                     </div>
                     <div>
-                      <kbd>Ctrl+Shift+Space</kbd> 展开 / 收起悬浮球文字输入框
+                      <kbd>Ctrl+Shift+Space</kbd> 플로팅 버튼 텍스트 입력창 열기 / 접기
                     </div>
                     <div>
-                      <kbd>Ctrl+Shift+X</kbd> 或双击 <kbd>Esc</kbd> 紧急停止任务
+                      <kbd>Ctrl+Shift+X</kbd> 또는 <kbd>Esc</kbd> 두 번으로 작업 긴급 중지
                     </div>
                   </div>
                 </section>
@@ -585,18 +585,18 @@ export function SettingsApp() {
 
               {tab === "safety" && (
                 <section className="st-section">
-                  <h2>安全与高级选项</h2>
+                  <h2>보안 및 고급 옵션</h2>
 
                   <div className="st-field">
-                    <label>高危操作拦截策略</label>
+                    <label>위험 작업 차단 정책</label>
                     <select
                       value={policy}
                       onChange={(e) => setPolicy(e.target.value as ClientSettings["policy"])}
                     >
-                      <option value="strict">strict — 严格确认敏感操作</option>
-                      <option value="balanced">balanced — 平衡模式（推荐）</option>
-                      <option value="permissive">permissive — 宽松模式</option>
-                      <option value="guide">guide — 只读指导模式（仅画标注不操控）</option>
+                      <option value="strict">strict — 민감한 작업은 엄격하게 확인</option>
+                      <option value="balanced">balanced — 균형 모드 (권장)</option>
+                      <option value="permissive">permissive — 느슨한 모드</option>
+                      <option value="guide">guide — 읽기 전용 안내 모드 (표시만 하고 조작하지 않음)</option>
                     </select>
                   </div>
 
@@ -607,7 +607,7 @@ export function SettingsApp() {
                         checked={takeoverGuard}
                         onChange={(e) => setTakeoverGuard(e.target.checked)}
                       />
-                      <span>物理鼠标接管硬让权（你一碰鼠标立刻暂停，绝不自动抢回）</span>
+                      <span>실제 마우스 조작 시 즉시 양보 (마우스를 건드리면 바로 일시정지, 자동으로 되찾지 않음)</span>
                     </label>
                     <label className="st-toggle">
                       <input
@@ -615,7 +615,7 @@ export function SettingsApp() {
                         checked={focusGuard}
                         onChange={(e) => setFocusGuard(e.target.checked)}
                       />
-                      <span>前台焦点保护（阻止误将文字输入到 OpenSkydive 自身窗口）</span>
+                      <span>전면 포커스 보호 (OpenSkydive 자체 창에 텍스트가 잘못 입력되는 것을 방지)</span>
                     </label>
                     <label className="st-toggle">
                       <input
@@ -623,7 +623,7 @@ export function SettingsApp() {
                         checked={autoOverlay}
                         onChange={(e) => setAutoOverlay(e.target.checked)}
                       />
-                      <span>屏幕透明穿透高亮标注（自动标出点击与拖拽落点）</span>
+                      <span>화면 투명 오버레이 강조 표시 (클릭·드래그 위치를 자동 표시)</span>
                     </label>
                     <label className="st-toggle">
                       <input
@@ -631,7 +631,7 @@ export function SettingsApp() {
                         checked={localFastCommands}
                         onChange={(e) => setLocalFastCommands(e.target.checked)}
                       />
-                      <span>L0 零截图本地快指令（滚屏/快捷键/标注等高频指令毫秒级直出）</span>
+                      <span>L0 무캡처 로컬 빠른 명령 (스크롤/단축키/표시 등 자주 쓰는 명령을 밀리초 단위로 바로 실행)</span>
                     </label>
                     <label className="st-toggle">
                       <input
@@ -639,16 +639,16 @@ export function SettingsApp() {
                         checked={recordTrajectory}
                         onChange={(e) => setRecordTrajectory(e.target.checked)}
                       />
-                      <span>本地录制 norm1000 轨迹数据（用于模型训练反哺）</span>
+                      <span>norm1000 궤적 데이터 로컬 녹화 (모델 학습용)</span>
                     </label>
                   </div>
 
                   <div className="st-field">
-                    <label>额外焦点保护窗口关键词（逗号分隔，可选）</label>
+                    <label>추가 포커스 보호 창 키워드 (쉼표로 구분, 선택)</label>
                     <input
                       value={focusGuardWindows}
                       onChange={(e) => setFocusGuardWindows(e.target.value)}
-                      placeholder="例如：1Password, Keepass（留空仅保护 OpenSkydive）"
+                      placeholder="예: 1Password, Keepass (비우면 OpenSkydive만 보호)"
                     />
                   </div>
                 </section>
@@ -666,7 +666,7 @@ export function SettingsApp() {
             className="st-btn ghost"
             onClick={() => window.skydiveShell?.closeSettings()}
           >
-            关闭
+            닫기
           </button>
           <button
             type="button"
@@ -674,7 +674,7 @@ export function SettingsApp() {
             onClick={handleSave}
             disabled={saving || loading}
           >
-            {saving ? "保存中..." : "保存并生效"}
+            {saving ? "저장 중..." : "저장 및 적용"}
           </button>
         </div>
       </footer>

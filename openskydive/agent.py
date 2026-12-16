@@ -48,7 +48,7 @@ Broadcaster = Callable[[dict[str, Any]], Awaitable[None]]
 
 ACTION_SPEED_PRESETS = {"deliberate": 600, "balanced": 1800, "fast": 5000}
 
-_MEMORY_RE = re.compile(r"^(?:remember(?:\s+that)?|请?记住|记一下)\s*[:：,，]?\s*(.+)$", re.I)
+_MEMORY_RE = re.compile(r"^(?:remember(?:\s+that)?|请?记住|记一下|기억해\s*줘?)\s*[:：,，]?\s*(.+)$", re.I)
 
 
 @dataclass
@@ -374,10 +374,12 @@ class AgentEngine:
                 "确认", "确定", "好的", "好", "可以", "行", "是", "是的", "对",
                 "发送", "发", "继续", "允许", "同意", "点吧", "执行",
                 "ok", "okay", "yes", "yeah", "yep", "confirm", "approve", "send", "continue", "go", "go ahead",
+                "확인", "승인", "네", "예", "응", "좋아", "보내", "보내줘", "계속", "진행", "해줘",
             }
             deny_set = {
                 "取消", "不要", "别发", "别点", "拒绝", "算了", "不", "不行", "不是", "不同意",
                 "no", "nope", "cancel", "deny", "reject", "abort", "dont", "don't",
+                "아니", "아니요", "아니오", "취소", "거절", "하지마", "하지 마", "그만", "멈춰",
             }
             if cleaned_confirm in approve_set:
                 await self._emit("user_message", {"text": text, "source": "text", "confirm": "approve"})
