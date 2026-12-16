@@ -28,6 +28,12 @@ PROVIDER_DEFAULTS: dict[str, dict[str, str]] = {
         "api_key_env": "ANTHROPIC_API_KEY",
         "label": "Anthropic",
     },
+    "claude-code": {
+        "model": "sonnet",
+        "base_url": "",
+        "api_key_env": "",
+        "label": "Claude Code (subscription login, no API key)",
+    },
     "gemini": {
         "model": "gemini-2.5-flash",
         "base_url": "https://generativelanguage.googleapis.com",

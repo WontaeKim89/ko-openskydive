@@ -18,7 +18,7 @@ from .store import Store
 
 
 def _add_common_provider_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--provider", choices=["openai", "anthropic", "gemini", "deepseek", "local-omni", "sglang", "mock"], help="Model provider")
+    p.add_argument("--provider", choices=["openai", "anthropic", "claude-code", "gemini", "deepseek", "local-omni", "sglang", "mock"], help="Model provider")
     p.add_argument("--model", help="Model name (overrides saved settings for this run)")
     p.add_argument("--base-url", help="Provider base URL (OpenAI-compatible servers, proxies...)")
     p.add_argument("--api-key", help="Provider API key override for this run (prefer env vars)")
@@ -182,7 +182,19 @@ async def _run_headless(args: argparse.Namespace) -> int:
         handled: set[str] = set()
         while True:
             await asyncio.sleep(0.05)
-            for ev in list(seen):
+            for idx, ev in enumerate(list(seen)):
+                if ev["type"] == "ask" and f"ask:{idx}" not in handled:
+                    handled.add(f"ask:{idx}")
+                    # Headless runs have nobody to answer: stop instead of waiting forever.
+                    reply = ""
+                    if interactive:
+                        try:
+                            reply = await asyncio.to_thread(input, "  Your reply (empty = stop): ")
+                        except EOFError:
+                            reply = ""
+                    if not reply.strip() or not await engine.send_message(reply):
+                        await engine.stop("ask_unanswered")
+                    continue
                 if ev["type"] != "confirm_request":
                     continue
                 rid = ev["data"].get("request_id", "")
@@ -254,7 +266,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     env = settings.effective_api_key_env
     key_ok = bool(settings.effective_api_key)
     print(f"  api key         : {'configured' if key_ok else 'MISSING'}" + (f" (from env {env})" if env and os.environ.get(env) else ""))
-    if not key_ok and settings.provider != "mock":
+    if not key_ok and settings.provider not in {"mock", "claude-code"}:
         print(f"  hint            : export {env or 'OPENAI_API_KEY'}=... or paste a key in the web console Settings")
     print("\nSafety:")
     print(f"  policy          : {settings.policy}")
@@ -514,7 +526,7 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--repeat", type=int, default=1)
     bench.add_argument("--json", action="store_true")
     bench.add_argument("--out", help="Write the JSON report to this path")
-    bench.add_argument("--provider", choices=["openai", "anthropic", "gemini", "mock"], help="Evaluate a real model provider instead of the scripted planner")
+    bench.add_argument("--provider", choices=["openai", "anthropic", "claude-code", "gemini", "mock"], help="Evaluate a real model provider instead of the scripted planner")
     bench.add_argument("--model")
     bench.add_argument("--base-url")
 

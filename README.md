@@ -119,6 +119,22 @@ python -m openskydive serve           # real desktop daemon + web console (http:
 python -m openskydive doctor          # verify capture, input, permissions, and provider
 ```
 
+#### Option C: Claude Code subscription (no API key)
+
+Uses the `claude` CLI you are already logged in to. Each step runs `claude -p` with built-in tools disabled; usage counts against your Claude plan's Agent SDK allowance.
+
+```bash
+claude                                                # once, to log in
+python -m openskydive serve --provider claude-code    # model defaults to `sonnet`; add --model haiku for cheaper steps
+```
+
+**macOS app (one-shot install):** builds `~/Applications/OpenSkydive.app`, which you then open from Spotlight like any app. Needs Node.js, `uv` or Python 3.10+, and a logged-in `claude`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WontaeKim89/openskydive/main/install-mac.sh | bash
+# or, from a checkout: ./install-mac.sh   (re-run to update)
+```
+
 ## CLI Reference
 
 ```bash
