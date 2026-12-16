@@ -23,7 +23,7 @@ function isLocalUrl(url: string): boolean {
   return low.includes("127.0.0.1") || low.includes("localhost") || low.includes("::1");
 }
 
-const VOICE_STOP_SUBSTRINGS_ZH = ["停", "别动", "别点", "暂停", "取消", "算了", "不要动"];
+const VOICE_STOP_SUBSTRINGS_ZH = ["停", "别动", "别点", "暂停", "取消", "算了", "不要动", "멈춰", "정지", "그만", "취소", "중지", "스톱"];
 const VOICE_STOP_WORDS_EN = new Set(["stop", "halt", "cancel", "abort", "pause"]);
 
 function isVoiceStopCommand(raw: string): boolean {
@@ -216,7 +216,7 @@ export function HudApp() {
       const st = statusRef.current;
       if (st?.active) {
         clientRef.current.sendGuidance(text);
-        showBriefToast(`已发送插话：${text.slice(0, 26)}`, 2200);
+        showBriefToast(`끼어들기 전송됨: ${text.slice(0, 26)}`, 2200);
       } else {
         clientRef.current.startTask(text, source);
         if (st?.runtime === "real") {
@@ -238,7 +238,7 @@ export function HudApp() {
       const curSettings = settingsRef.current;
       const inGateway = Boolean(statusRef.current?.gateway_mode || curSettings?.gateway_url);
       setTranscribing(true);
-      setVoiceHint("正在识别语音...");
+      setVoiceHint("음성 인식 중...");
       try {
         const res = await clientRef.current.transcribeAudio(wav, {
           language: curSettings?.voice_lang || "",
@@ -250,9 +250,9 @@ export function HudApp() {
           const gwUnavailable = Boolean((res as unknown as { gateway_stt_unavailable?: boolean }).gateway_stt_unavailable);
           if (inGateway && gwUnavailable) {
             if (statusRef.current?.active) {
-              showBriefToast("🎙 原生语音已发送至网关", 2200);
+              showBriefToast("🎙 원본 음성을 게이트웨이로 보냈습니다", 2200);
             } else {
-              showBriefToast("🎙 原生语音直送网关推理中…", 2400);
+              showBriefToast("🎙 원본 음성을 게이트웨이에서 추론 중…", 2400);
               submitCommand(
                 "Listen to the spoken instruction in the audio clip and act on the screenshot.",
                 "voice",
@@ -260,7 +260,7 @@ export function HudApp() {
             }
             return;
           }
-          const errMsg = res.error || `语音识别失败 (HTTP ${res.status})`;
+          const errMsg = res.error || `음성 인식 실패 (HTTP ${res.status})`;
           setLatestNotice({
             id: `stt-err-${Date.now()}`,
             kind: "error",
@@ -268,13 +268,13 @@ export function HudApp() {
             ts: Date.now(),
           });
           setExpanded(true);
-          showBriefToast("语音识别失败，请检查设置中的 API / STT 配置", 4000);
+          showBriefToast("음성 인식에 실패했습니다. 설정에서 API / STT 구성을 확인하세요", 4000);
           return;
         }
         const text = (res.text || "").trim();
         if (!text) {
           if (!micOnRef.current) {
-            showBriefToast("未识别到清晰语音，请再试一次", 2200);
+            showBriefToast("음성을 제대로 인식하지 못했습니다. 다시 말해 주세요", 2200);
           }
           return;
         }
@@ -282,13 +282,13 @@ export function HudApp() {
         if (statusRef.current?.active && isVoiceStopCommand(text)) {
           cancelNarration();
           clientRef.current.stop("voice_stop");
-          showBriefToast(`🛑 语音已停止（“${text}”）`, 2400);
+          showBriefToast(`🛑 음성으로 중지했습니다 (“${text}”)`, 2400);
           return;
         }
         const autoSend = curSettings?.voice_auto_send !== false;
         if (autoSend) {
           if (statusRef.current?.active) {
-            showBriefToast(`🎙 打断/插话：${text.slice(0, 30)}`, 2600);
+            showBriefToast(`🎙 중단/끼어들기: ${text.slice(0, 30)}`, 2600);
           } else {
             showBriefToast(`🎙 ${text.slice(0, 34)}`, 2600);
           }
@@ -303,14 +303,14 @@ export function HudApp() {
         setLatestNotice({
           id: `stt-ex-${Date.now()}`,
           kind: "error",
-          text: `语音识别出错：${msg}`,
+          text: `음성 인식 오류: ${msg}`,
           ts: Date.now(),
         });
         setExpanded(true);
       } finally {
         setTranscribing(false);
         if (micOnRef.current) {
-          setVoiceHint("自由说已开启 · 随时可说话或打断");
+          setVoiceHint("자유 발화 켜짐 · 언제든 말하거나 끼어들 수 있어요");
           clientRef.current?.setVoiceState("listening");
         } else {
           setVoiceHint("");
@@ -355,7 +355,7 @@ export function HudApp() {
       if (statusRef.current?.active && isVoiceStopCommand(text)) {
         cancelNarration();
         clientRef.current.stop("voice_stop");
-        showBriefToast(`🛑 语音已停止（“${text}”）`, 2400);
+        showBriefToast(`🛑 음성으로 중지했습니다 (“${text}”)`, 2400);
         return;
       }
       if (!statusRef.current?.active && isLikelyVoiceNoiseWhenIdle(text)) {
@@ -365,7 +365,7 @@ export function HudApp() {
       const autoSend = curSettings?.voice_auto_send !== false;
       if (autoSend) {
         if (statusRef.current?.active) {
-          showBriefToast(`🎙 打断/插话：${text.slice(0, 30)}`, 2600);
+          showBriefToast(`🎙 중단/끼어들기: ${text.slice(0, 30)}`, 2600);
         } else {
           showBriefToast(`🎙 ${text.slice(0, 34)}`, 2600);
         }
@@ -421,7 +421,7 @@ export function HudApp() {
 
     const startFallbackClientVad = async () => {
       if (audioRef.current) return;
-      setVoiceHint("自由说已开启 · 随时可说话或打断");
+      setVoiceHint("자유 발화 켜짐 · 언제든 말하거나 끼어들 수 있어요");
       const pipeline = new VoiceAudioPipeline({
         onPcmChunk: (chunk) => clientRef.current?.sendAudioChunk(chunk),
         onLevel: (lvl, speaking) => {
@@ -430,7 +430,7 @@ export function HudApp() {
         },
         onSpeechStart: () => {
           cancelNarration();
-          setVoiceHint(statusRef.current?.active ? "🎙 检测到插话，正在听..." : "🎙 正在聆听...");
+          setVoiceHint(statusRef.current?.active ? "🎙 끼어들기 감지, 듣는 중..." : "🎙 듣는 중...");
         },
         onUtterance: (wav) => {
           clientRef.current?.endAudio();
@@ -444,7 +444,7 @@ export function HudApp() {
           setLatestNotice({
             id: `mic-err-${Date.now()}`,
             kind: "error",
-            text: `无法启动麦克风：${msg}`,
+            text: `마이크를 시작할 수 없습니다: ${msg}`,
             ts: Date.now(),
           });
           setExpanded(true);
@@ -471,7 +471,7 @@ export function HudApp() {
     // when available; transparently fall back to client VAD + HTTP STT otherwise.
     const client = clientRef.current;
     if (!client) return;
-    setVoiceHint("正在连接流式语音...");
+    setVoiceHint("스트리밍 음성 연결 중...");
     let handle: StreamingAudioHandle | null = null;
     handle = client.openStreamingAudio({
       onReady: async () => {
@@ -491,7 +491,7 @@ export function HudApp() {
             setLatestNotice({
               id: `mic-err-${Date.now()}`,
               kind: "error",
-              text: `无法启动麦克风：${msg}`,
+              text: `마이크를 시작할 수 없습니다: ${msg}`,
               ts: Date.now(),
             });
             setExpanded(true);
@@ -503,7 +503,7 @@ export function HudApp() {
         if (pipeline.active) {
           setMicOn(true);
           handle?.setAgentActive(Boolean(statusRef.current?.active));
-          setVoiceHint("⚡ SenseVoice 自由说 · 随时开口打断");
+          setVoiceHint("⚡ SenseVoice 자유 발화 · 언제든 말해서 끼어들기");
           clientRef.current?.setVoiceState("listening");
         } else {
           handle?.close();
@@ -517,9 +517,9 @@ export function HudApp() {
           partialStoppedRef.current = false;
           cancelNarration();
           setToastText("");
-          setVoiceHint(statusRef.current?.active ? "🎙 检测到插话，正在听..." : "🎙 正在聆听...");
+          setVoiceHint(statusRef.current?.active ? "🎙 끼어들기 감지, 듣는 중..." : "🎙 듣는 중...");
         } else if (micOnRef.current) {
-          setVoiceHint("⚡ SenseVoice 自由说 · 随时开口打断");
+          setVoiceHint("⚡ SenseVoice 자유 발화 · 언제든 말해서 끼어들기");
         }
       },
       onPartial: (text) => {
@@ -532,7 +532,7 @@ export function HudApp() {
         if (statusRef.current?.active && !partialStoppedRef.current && isVoiceStopCommand(clean)) {
           partialStoppedRef.current = true;
           clientRef.current?.stop("voice_stop");
-          showBriefToast(`🛑 瞬间急停（“${clean}”）`, 2200);
+          showBriefToast(`🛑 즉시 긴급 중지 (“${clean}”)`, 2200);
         }
       },
       onFinal: (text) => {
@@ -540,7 +540,7 @@ export function HudApp() {
         const alreadyStopped = partialStoppedRef.current;
         partialStoppedRef.current = false;
         if (micOnRef.current) {
-          setVoiceHint("⚡ SenseVoice 自由说 · 随时开口打断");
+          setVoiceHint("⚡ SenseVoice 자유 발화 · 언제든 말해서 끼어들기");
         }
         if (!clean) return;
         if (alreadyStopped && isVoiceStopCommand(clean)) {
@@ -563,7 +563,7 @@ export function HudApp() {
             setMicOn(false);
             setAudioLevel(0);
             setVoiceHint("");
-            showBriefToast("流式语音连接已断开", 2400);
+            showBriefToast("스트리밍 음성 연결이 끊겼습니다", 2400);
           }
         }
       },
@@ -621,7 +621,7 @@ export function HudApp() {
           if (item.kind === "done" || item.kind === "ask") {
             showBriefToast(item.text.slice(0, 64), 4200);
           } else if (item.kind === "error") {
-            showBriefToast(`错误：${item.text.slice(0, 48)}`, 4500);
+            showBriefToast(`오류: ${item.text.slice(0, 48)}`, 4500);
           }
         },
         onOverlay: (overlayMsg: OverlayEventMessage) => {
@@ -667,12 +667,12 @@ export function HudApp() {
     const offToggleRec = window.skydiveShell?.onToggleRecording(() => {
       const nextRec = !Boolean(settingsRef.current?.record_trajectory);
       clientRef.current?.setRecording(nextRec);
-      showBriefToast(nextRec ? "已开启轨迹录制 (IR)" : "已停止轨迹录制", 2000);
+      showBriefToast(nextRec ? "궤적 녹화를 시작했습니다 (IR)" : "궤적 녹화를 중지했습니다", 2000);
     });
     const offStop = window.skydiveShell?.onEmergencyStop((d) => {
       cancelNarration();
       clientRef.current?.stop(d?.reason || "hotkey");
-      showBriefToast("已紧急停止任务", 2000);
+      showBriefToast("작업을 긴급 중지했습니다", 2000);
     });
     const offPin = window.skydiveShell?.onPinChanged((isPinned) => setPinned(isPinned));
 
@@ -835,18 +835,18 @@ export function HudApp() {
   })();
 
   const stateLabel = !connected
-    ? "正在连接..."
+    ? "연결 중..."
     : micOn
-      ? "聆听中"
+      ? "듣는 중"
       : transcribing
-        ? "识别中"
+        ? "인식 중"
         : engineState === "paused"
-          ? "已暂停（你已接管鼠标）"
+          ? "일시정지됨 (마우스를 직접 조작 중)"
           : status?.active
-            ? `执行中 · 第 ${status.step || 1} 步`
+            ? `실행 중 · ${status.step || 1}단계`
             : isGatewayMode
               ? gatewayHostLabel
-              : settings?.effective_model || settings?.model || "就绪";
+              : settings?.effective_model || settings?.model || "준비됨";
 
   return (
     <div className="orb-stage">
@@ -856,17 +856,17 @@ export function HudApp() {
           {micOn ? (
             <div className="mini-voice-row">
               <span className="voice-dot" />
-              <span>{toastText || voiceHint || "自由说已开启..."}</span>
+              <span>{toastText || voiceHint || "자유 발화 켜짐..."}</span>
               <button
                 type="button"
                 className="mini-stop-mic"
                 onClick={() => void toggleVoice()}
               >
-                闭麦
+                마이크 끄기
               </button>
             </div>
           ) : transcribing ? (
-            <span>正在转写语音...</span>
+            <span>음성 받아쓰는 중...</span>
           ) : (
             <span className="mini-toast-text">{toastText}</span>
           )}
@@ -893,7 +893,7 @@ export function HudApp() {
                   window.setTimeout(() => window.skydiveShell?.releaseFocus(), 40);
                 }}
               >
-                ▶ 继续
+                ▶ 계속
               </button>
             )}
 
@@ -906,7 +906,7 @@ export function HudApp() {
                   clientRef.current?.stop("user");
                 }}
               >
-                ■ 停止
+                ■ 중지
               </button>
             )}
 
@@ -915,7 +915,7 @@ export function HudApp() {
                 type="button"
                 className={`pop-icon-btn ${showHistory ? "active" : ""}`}
                 onClick={() => setShowHistory((v) => !v)}
-                title="查看最近动态"
+                title="최근 활동 보기"
               >
                 ≡
               </button>
@@ -925,7 +925,7 @@ export function HudApp() {
               type="button"
               className="pop-icon-btn"
               onClick={() => window.skydiveShell?.openSettings()}
-              title="打开设置"
+              title="설정 열기"
             >
               ⚙
             </button>
@@ -939,7 +939,7 @@ export function HudApp() {
                   setShowHistory(false);
                   window.setTimeout(() => window.skydiveShell?.releaseFocus(), 30);
                 }}
-                title="收起 (Esc)"
+                title="접기 (Esc)"
               >
                 ✕
               </button>
@@ -948,20 +948,20 @@ export function HudApp() {
 
           {needsApiSetup && (
             <div className="setup-banner">
-              <span>尚未配置 LLM API Key</span>
+              <span>LLM API Key가 아직 설정되지 않았습니다</span>
               <button
                 type="button"
                 className="setup-btn"
                 onClick={() => window.skydiveShell?.openSettings()}
               >
-                前往设置 →
+                설정으로 이동 →
               </button>
             </div>
           )}
 
           {confirmReq && (
             <div className="confirm-box">
-              <div className="confirm-head">⚠ 安全拦截 ({confirmReq.category})</div>
+              <div className="confirm-head">⚠ 보안 차단 ({confirmReq.category})</div>
               <div className="confirm-desc">{confirmReq.describe}</div>
               <div className="confirm-reason">{confirmReq.reason}</div>
               <div className="confirm-btns">
@@ -970,14 +970,14 @@ export function HudApp() {
                   className="cbtn deny"
                   onClick={() => clientRef.current?.resolveConfirmation(false, confirmReq.request_id)}
                 >
-                  拒绝 (N)
+                  거부 (N)
                 </button>
                 <button
                   type="button"
                   className="cbtn allow"
                   onClick={() => clientRef.current?.resolveConfirmation(true, confirmReq.request_id)}
                 >
-                  允许执行 (Y)
+                  실행 허용 (Y)
                 </button>
               </div>
             </div>
@@ -986,7 +986,7 @@ export function HudApp() {
           {(micOn || transcribing) && (
             <div className="voice-bar">
               <span className={`voice-dot ${transcribing ? "spin" : ""}`} />
-              <span className="voice-bar-text">{voiceHint || (transcribing ? "正在识别语音..." : "正在聆听...")}</span>
+              <span className="voice-bar-text">{voiceHint || (transcribing ? "음성 인식 중..." : "듣는 중...")}</span>
               {micOn && (
                 <div className="voice-meter">
                   <div className="voice-meter-fill" style={{ width: `${Math.max(8, Math.round(audioLevel * 100))}%` }} />
@@ -1026,8 +1026,8 @@ export function HudApp() {
               onChange={(e) => setInput(e.target.value)}
               placeholder={
                 status?.active
-                  ? "输入文字回车中途插话或改指令..."
-                  : "说一句或输入任务，回车执行..."
+                  ? "입력 후 Enter로 중간에 끼어들거나 지시를 바꿀 수 있어요..."
+                  : "말하거나 작업을 입력하고 Enter로 실행..."
               }
               disabled={!connected}
             />
@@ -1036,7 +1036,7 @@ export function HudApp() {
               className={`mic-btn ${micOn ? "recording" : ""} ${transcribing ? "busy" : ""}`}
               onClick={() => void toggleVoice()}
               disabled={!connected}
-              title={micOn ? "关闭自由说麦克风 (Ctrl+Shift+V)" : "开启实时自由说/随时打断 (Ctrl+Shift+V)"}
+              title={micOn ? "자유 발화 마이크 끄기 (Ctrl+Shift+V)" : "실시간 자유 발화/언제든 끼어들기 켜기 (Ctrl+Shift+V)"}
             >
               <MicIcon size={16} />
             </button>
@@ -1044,7 +1044,7 @@ export function HudApp() {
               type="submit"
               className="send-circle-btn"
               disabled={!connected || !input.trim()}
-              title="发送执行"
+              title="보내서 실행"
             >
               <SendIcon size={14} />
             </button>
@@ -1067,7 +1067,7 @@ export function HudApp() {
           onPointerMove={onOrbPointerMove}
           onPointerUp={onOrbPointerUp}
           onContextMenu={onOrbContextMenu}
-          title="左键点击展开输入 · 按住拖动位置 · 右键菜单"
+          title="클릭하면 입력창 열기 · 누른 채 드래그로 이동 · 우클릭 메뉴"
         >
           <span className="orb-sheen" />
           <span className="orb-core">

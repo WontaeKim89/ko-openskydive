@@ -22,23 +22,27 @@ from .actions import Action
 CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
     "destructive": re.compile(
         r"\b(delete|remove|erase|wipe|trash|format|overwrite|uninstall|reset|clear\s+all|destroy|drop\s+table)\b"
-        r"|删(除|掉|库)|清空|格式化|卸载|重置",
+        r"|删(除|掉|库)|清空|格式化|卸载|重置"
+        r"|삭제|지우기|휴지통|비우기|초기화|포맷|제거",
         re.I,
     ),
     "external": re.compile(
         r"\b(send|submit|post|publish|email|e-mail|share|reply|comment|tweet|invite|apply|stars?)\b"
         r"|\b(?:send|reply|forward|post)\s+(?:a\s+|the\s+)?message\b"
-        r"|发送|提交|发布|转发|回复|发消息|分享",
+        r"|发送|提交|发布|转发|回复|发消息|分享"
+        r"|보내기|전송|제출|게시|공유|답장|회신|전달|댓글|초대",
         re.I,
     ),
     "financial": re.compile(
         r"\b(pay|payment|purchase|buy|checkout|order|transfer|wire|subscribe|donate|bid)\b"
-        r"|支付|付款|购买|下单|转账|充值|订阅",
+        r"|支付|付款|购买|下单|转账|充值|订阅"
+        r"|결제|구매|구입|주문|송금|이체|충전|구독|후원|입찰",
         re.I,
     ),
     "system": re.compile(
         r"\b(shutdown|shut\s*down|restart|reboot|sleep|log\s*out|lock\s+screen|install|grant\s+access|permissions?|kill\s+process)\b"
-        r"|关机|重启|注销|锁屏|安装|授权",
+        r"|关机|重启|注销|锁屏|安装|授权"
+        r"|시스템\s*종료|전원\s*끄기|재시동|재시작|로그아웃|화면\s*잠금|설치|권한|강제\s*종료",
         re.I,
     ),
 }
@@ -58,7 +62,7 @@ BLOCK_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 TYPED_RISKY = re.compile(
     r"\b(rm\s+-rf|rm\s+-fr|del\s+/[fsq]|rd\s+/s|rmdir\s+/s|shutdown|reboot|reg\s+delete|"
     r"git\s+push\s+--force|git\s+reset\s+--hard|chmod\s+777|curl\s+[^|]*\|\s*(ba)?sh)\b"
-    r"|关机|重启|强制推送|删除整个",
+    r"|关机|重启|强制推送|删除整个|시스템\s*종료|강제\s*푸시",
     re.I,
 )
 
@@ -144,7 +148,7 @@ SENSITIVE_APP_PATTERN = re.compile(
     r"1password|bitwarden|dashlane|lastpass|nordpass|proton\s*pass|keychain|passwords"
     r"|terminal|iterm|warp|kitty|wezterm|ghostty|alacritty|powershell|pwsh|cmd\.exe|command prompt|windows terminal|\bwsl\b"
     r"|system settings|system preferences|regedit|\buac\b|credential manager"
-    r"|密码|终端|系统设置|注册表",
+    r"|密码|终端|系统设置|注册表|암호|비밀번호|키체인|터미널|시스템\s*설정|레지스트리",
     re.I,
 )
 

@@ -510,7 +510,7 @@ function openSettingsWindow() {
   const y = Math.round(wa.y + Math.max(24, (wa.height - height) / 2));
 
   settingsWin = new BrowserWindow({
-    title: "OpenSkydive 设置",
+    title: "OpenSkydive 설정",
     icon: createOrbIcon(64),
     x,
     y,
@@ -591,15 +591,15 @@ function buildTrayMenu() {
   const pinned = Boolean(hudWin && !hudWin.isDestroyed() && hudWin.isAlwaysOnTop());
   return Menu.buildFromTemplate([
     {
-      label: "展开文字输入  (Ctrl+Shift+Space)",
+      label: "텍스트 입력 열기  (Ctrl+Shift+Space)",
       click: () => showAndFocusInput(),
     },
     {
-      label: "语音输入  (Ctrl+Shift+V)",
+      label: "음성 입력  (Ctrl+Shift+V)",
       click: () => triggerVoiceInput(),
     },
     {
-      label: "紧急停止任务  (Ctrl+Shift+X)",
+      label: "작업 긴급 중지  (Ctrl+Shift+X)",
       click: () => {
         if (hudWin && !hudWin.isDestroyed()) {
           hudWin.webContents.send("hud:emergency-stop", { reason: "tray" });
@@ -608,7 +608,7 @@ function buildTrayMenu() {
     },
     { type: "separator" },
     {
-      label: visible ? "隐藏悬浮球" : "显示悬浮球",
+      label: visible ? "플로팅 버튼 숨기기" : "플로팅 버튼 보이기",
       click: () => {
         if (!hudWin || hudWin.isDestroyed()) {
           if (uiBaseUrl) createHudWindow(uiBaseUrl);
@@ -622,7 +622,7 @@ function buildTrayMenu() {
       },
     },
     {
-      label: "置顶悬浮球",
+      label: "플로팅 버튼 항상 위에",
       type: "checkbox",
       checked: pinned,
       click: () => {
@@ -634,16 +634,16 @@ function buildTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "设置...",
+      label: "설정...",
       click: () => openSettingsWindow(),
     },
     {
-      label: "Web 调试台",
+      label: "Web 디버그 콘솔",
       click: () => shell.openExternal(DAEMON_HTTP),
     },
     { type: "separator" },
     {
-      label: "退出 OpenSkydive",
+      label: "OpenSkydive 종료",
       click: () => {
         isQuitting = true;
         app.quit();
@@ -655,7 +655,7 @@ function buildTrayMenu() {
 function createSystemTray() {
   if (tray) return;
   tray = new Tray(createOrbIcon(32));
-  tray.setToolTip("OpenSkydive — 点击展开输入，右键打开菜单");
+  tray.setToolTip("OpenSkydive — 클릭하면 입력창 열기, 우클릭하면 메뉴");
   tray.on("click", () => {
     showAndFocusInput();
   });
@@ -733,7 +733,7 @@ function setupIpc() {
     const st = state || {};
     const template = [
       {
-        label: st.expanded ? "收起输入框" : "展开文字输入  (Ctrl+Shift+Space)",
+        label: st.expanded ? "입력창 접기" : "텍스트 입력 열기  (Ctrl+Shift+Space)",
         click: () => {
           if (hudWin && !hudWin.isDestroyed()) {
             hudWin.focus();
@@ -742,7 +742,7 @@ function setupIpc() {
         },
       },
       {
-        label: st.micOn ? "停止录音并识别  (Ctrl+Shift+V)" : "语音输入  (Ctrl+Shift+V)",
+        label: st.micOn ? "녹음 중지 후 인식  (Ctrl+Shift+V)" : "음성 입력  (Ctrl+Shift+V)",
         click: () => triggerVoiceInput(),
       },
     ];
@@ -751,7 +751,7 @@ function setupIpc() {
       template.push({ type: "separator" });
       if (st.paused) {
         template.push({
-          label: "▶ 继续执行任务",
+          label: "▶ 작업 계속 실행",
           click: () => {
             if (hudWin && !hudWin.isDestroyed()) {
               hudWin.webContents.send("hud:toggle-pause-resume");
@@ -760,7 +760,7 @@ function setupIpc() {
         });
       }
       template.push({
-        label: "■ 紧急停止任务  (Ctrl+Shift+X)",
+        label: "■ 작업 긴급 중지  (Ctrl+Shift+X)",
         click: () => {
           if (hudWin && !hudWin.isDestroyed()) {
             hudWin.webContents.send("hud:emergency-stop", { reason: "context_menu" });
@@ -772,11 +772,11 @@ function setupIpc() {
     template.push(
       { type: "separator" },
       {
-        label: "设置...",
+        label: "설정...",
         click: () => openSettingsWindow(),
       },
       {
-        label: "置顶悬浮球",
+        label: "플로팅 버튼 항상 위에",
         type: "checkbox",
         checked: Boolean(hudWin.isAlwaysOnTop()),
         click: () => {
@@ -787,7 +787,7 @@ function setupIpc() {
         },
       },
       {
-        label: "录制轨迹数据 (IR)",
+        label: "궤적 데이터 녹화 (IR)",
         type: "checkbox",
         checked: Boolean(st.recording),
         click: () => {
@@ -797,14 +797,14 @@ function setupIpc() {
         },
       },
       {
-        label: "隐藏悬浮球到托盘",
+        label: "플로팅 버튼을 트레이로 숨기기",
         click: () => {
           if (hudWin && !hudWin.isDestroyed()) hudWin.hide();
         },
       },
       { type: "separator" },
       {
-        label: "退出 OpenSkydive",
+        label: "OpenSkydive 종료",
         click: () => {
           isQuitting = true;
           app.quit();
