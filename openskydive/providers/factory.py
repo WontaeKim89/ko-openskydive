@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..config import PROVIDER_DEFAULTS, Settings
 from .anthropic import AnthropicProvider
+from .claude_code import ClaudeCodeProvider
 from .base import Provider, ProviderError
 from .compact_adapter import CompactAdapterProvider
 from .gemini import GeminiProvider
@@ -32,6 +33,8 @@ def _create_external(settings: Settings) -> Provider:
         )
     if name == "anthropic":
         return AnthropicProvider(model=model, base_url=base_url, api_key=api_key)
+    if name == "claude-code":
+        return ClaudeCodeProvider(model=model)
     if name == "gemini":
         return GeminiProvider(model=model, base_url=base_url, api_key=api_key)
     raise ProviderError(f"Unknown provider '{name}'")
