@@ -128,7 +128,7 @@ export function SettingsApp() {
     const mode = modeFromSettings(s);
     setConnMode(mode);
     if (mode === "claude" || mode === "chatgpt") {
-      setSubModel((prev) => ({ ...prev, [mode]: s.model || "" }));
+      setSubModel((prev) => ({ ...prev, [mode]: s.model || s.effective_model || "" }));
     }
     setGatewayUrl(s.gateway_url || "");
     setGatewayProfile(s.gateway_profile || "auto");
