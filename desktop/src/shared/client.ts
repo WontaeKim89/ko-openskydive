@@ -1,4 +1,5 @@
 import type {
+  AuthStatus,
   AutoOverlayEvent,
   ClientSettings,
   ConfirmRequest,
@@ -264,6 +265,14 @@ export class DaemonClient {
       error: res.statusText || "Transcription failed",
     }))) as TranscribeResult;
     return data;
+  }
+
+  async fetchAuthStatus(): Promise<AuthStatus> {
+    const res = await fetch(`${this.httpUrl}/api/auth/status`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch login status (HTTP ${res.status})`);
+    }
+    return (await res.json()) as AuthStatus;
   }
 
   async fetchSettings(): Promise<ClientSettings> {

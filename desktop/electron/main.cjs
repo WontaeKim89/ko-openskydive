@@ -422,7 +422,7 @@ function createHudWindow(baseUrl) {
   orbAnchor = { right: x + width, bottom: y + height };
 
   hudWin = new BrowserWindow({
-    title: "OpenSkydive",
+    title: "KO-OpenSkydive",
     icon: createOrbIcon(64),
     x,
     y,
@@ -510,7 +510,7 @@ function openSettingsWindow() {
   const y = Math.round(wa.y + Math.max(24, (wa.height - height) / 2));
 
   settingsWin = new BrowserWindow({
-    title: "OpenSkydive 설정",
+    title: "KO-OpenSkydive 설정",
     icon: createOrbIcon(64),
     x,
     y,
@@ -643,7 +643,7 @@ function buildTrayMenu() {
     },
     { type: "separator" },
     {
-      label: "OpenSkydive 종료",
+      label: "KO-OpenSkydive 종료",
       click: () => {
         isQuitting = true;
         app.quit();
@@ -655,7 +655,7 @@ function buildTrayMenu() {
 function createSystemTray() {
   if (tray) return;
   tray = new Tray(createOrbIcon(32));
-  tray.setToolTip("OpenSkydive — 클릭하면 입력창 열기, 우클릭하면 메뉴");
+  tray.setToolTip("KO-OpenSkydive — 클릭하면 입력창 열기, 우클릭하면 메뉴");
   tray.on("click", () => {
     showAndFocusInput();
   });
@@ -804,7 +804,7 @@ function setupIpc() {
       },
       { type: "separator" },
       {
-        label: "OpenSkydive 종료",
+        label: "KO-OpenSkydive 종료",
         click: () => {
           isQuitting = true;
           app.quit();

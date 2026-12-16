@@ -677,6 +677,8 @@ function renderSettingsForm(fill = true) {
       ? "The scripted demo provider needs no API key."
       : s.provider === "claude-code"
       ? "Uses your Claude Code login (run `claude` once to sign in). No API key needed."
+      : s.provider === "codex"
+      ? "Uses your ChatGPT login via Codex CLI (run `codex login` once). No API key needed."
       : `No API key configured. Set ${pd.api_key_env || "the provider API key"} in your environment or paste a key above.`;
   }
   updateProviderPlaceholders();

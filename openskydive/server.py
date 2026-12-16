@@ -408,6 +408,25 @@ def create_app(
         result = await probe_openai_compat(base_url=base_url, api_key=api_key)
         return web.json_response(result)
 
+    async def api_auth_status(request: web.Request) -> web.Response:
+        from . import subscriptions
+
+        names = list(subscriptions.CLIS)
+        results = await asyncio.gather(*(subscriptions.status(n) for n in names))
+        return web.json_response(dict(zip(names, results)))
+
+    async def api_auth_login(request: web.Request) -> web.Response:
+        from . import subscriptions
+
+        body, err = await _read_json_object(request)
+        if err is not None:
+            return err
+        assert body is not None
+        provider = str(body.get("provider") or "")
+        if provider not in subscriptions.CLIS:
+            return web.json_response({"ok": False, "error": f"unknown provider '{provider}'"}, status=400)
+        return web.json_response(subscriptions.open_login(provider))
+
     async def api_gateway_test(request: web.Request) -> web.Response:
         from .client.gateway_client import probe_gateway
 
@@ -949,6 +968,8 @@ def create_app(
     app.router.add_put("/api/settings", api_settings_put)
     app.router.add_post("/api/provider/test", api_provider_test)
     app.router.add_post("/api/gateway/test", api_gateway_test)
+    app.router.add_get("/api/auth/status", api_auth_status)
+    app.router.add_post("/api/auth/login", api_auth_login)
     app.router.add_post("/api/audio/transcribe", api_audio_transcribe)
     app.router.add_post("/api/session/start", api_task_start)
     app.router.add_post("/api/session/message", api_task_message)

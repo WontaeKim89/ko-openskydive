@@ -89,6 +89,18 @@ export interface DaemonStatus {
   confirmation: ConfirmRequest | null;
 }
 
+/** Subscription providers: the Claude / ChatGPT plan is used through its own logged-in CLI. */
+export const SUBSCRIPTION_PROVIDERS = ["claude-code", "codex"] as const;
+export type SubscriptionProvider = (typeof SUBSCRIPTION_PROVIDERS)[number];
+
+export interface SubscriptionStatus {
+  installed: boolean;
+  logged_in: boolean;
+  detail: string;
+}
+
+export type AuthStatus = Record<SubscriptionProvider, SubscriptionStatus>;
+
 export interface ClientSettings {
   provider: string;
   model: string;

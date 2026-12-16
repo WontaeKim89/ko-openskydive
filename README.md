@@ -1,4 +1,11 @@
-# OpenSkydive
+# KO-OpenSkydive
+
+> **KO-OpenSkydive는 [wr-web/openskydive](https://github.com/wr-web/openskydive)(Apache-2.0)의 포크입니다.** 원본 대비 변경점:
+> - **구독 로그인으로 모델 연결** — Claude Pro/Max(Claude Code 로그인), ChatGPT Plus/Pro(Codex CLI 로그인). API 키 없이 동작
+> - 한국어 UI(HUD·설정·트레이), 한국어 음성 정지/승인 단어, 한국어 위험 버튼 안전 검사(삭제·보내기·결제 …)
+> - macOS 원클릭 설치 앱 + 실행 시 자동 업데이트, 헤드리스 `ask` 무한대기 수정
+>
+> 원본 저작권과 LICENSE는 그대로 유지합니다. 아래는 원본 README입니다(설치는 "Option C" 참고).
 
 **Open-source real-time voice & vision desktop agent** — speak naturally, watch it operate your computer with live screen overlays, interrupt or steer mid-task at any time, and stay protected by an always-on two-tier safety layer.
 
@@ -119,20 +126,23 @@ python -m openskydive serve           # real desktop daemon + web console (http:
 python -m openskydive doctor          # verify capture, input, permissions, and provider
 ```
 
-#### Option C: Claude Code subscription (no API key)
+#### Option C: Claude / ChatGPT subscription (no API key) — KO-OpenSkydive
 
-Uses the `claude` CLI you are already logged in to. Each step runs `claude -p` with built-in tools disabled; usage counts against your Claude plan's Agent SDK allowance.
+Connect the plan you already pay for. Each step calls the vendor's own logged-in CLI in planner-only mode:
+
+| Plan | CLI login | Provider | Notes |
+|---|---|---|---|
+| Claude Pro / Max | `claude auth login` | `claude-code` | `claude -p`, built-in tools off; counts against the Agent SDK allowance |
+| ChatGPT Plus / Pro | `codex login` | `codex` | `codex exec`, read-only sandbox; Codex adds ~20k cached prompt tokens per step |
 
 ```bash
-claude                                                # once, to log in
-python -m openskydive serve --provider claude-code    # model defaults to `sonnet`; add --model haiku for cheaper steps
+python -m openskydive serve --provider claude-code   # or --provider codex
 ```
 
-**macOS app (one-shot install):** builds `~/Applications/OpenSkydive.app`, which you then open from Spotlight like any app. Needs Node.js, `uv` or Python 3.10+, and a logged-in `claude`.
+**macOS app (one-shot install):** builds `~/Applications/KO-OpenSkydive.app`, opened from Spotlight like any app. Pick the plan in **Settings → 모델 연결** (login buttons included); every launch auto-updates from `main`. Needs Node.js and `uv` or Python 3.10+.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/WontaeKim89/openskydive/main/install-mac.sh | bash
-# or, from a checkout: ./install-mac.sh   (re-run to update)
+curl -fsSL https://raw.githubusercontent.com/WontaeKim89/ko-openskydive/main/install-mac.sh | bash
 ```
 
 ## CLI Reference

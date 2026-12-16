@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelNarration, speakNarration, VoiceAudioPipeline } from "../shared/audio";
 import { DaemonClient, type StreamingAudioHandle } from "../shared/client";
+import { SUBSCRIPTION_PROVIDERS, type SubscriptionProvider } from "../shared/types";
 import type {
   ClientSettings,
   ConfirmRequest,
@@ -98,6 +99,8 @@ export function HudApp() {
   const [pinned, setPinned] = useState(true);
   const [status, setStatus] = useState<DaemonStatus | null>(null);
   const [settings, setSettings] = useState<ClientSettings | null>(null);
+  // null = unknown / not a subscription provider; false = CLI missing or logged out.
+  const [subscriptionReady, setSubscriptionReady] = useState<boolean | null>(null);
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [latestNotice, setLatestNotice] = useState<TimelineItem | null>(null);
   const [history, setHistory] = useState<TimelineItem[]>([]);
@@ -799,12 +802,43 @@ export function HudApp() {
 
   const engineState = status?.state || "idle";
   const isGatewayMode = Boolean(status?.gateway_mode || settings?.gateway_url);
-  const needsApiSetup =
+  useEffect(() => {
+    const provider = SUBSCRIPTION_PROVIDERS.find((p) => p === settings?.provider);
+    if (!connected || !provider) {
+      setSubscriptionReady(null);
+      return;
+    }
+    let alive = true;
+    let timer = 0;
+    const check = async () => {
+      try {
+        const auth = await clientRef.current?.fetchAuthStatus();
+        if (!alive || !auth) return;
+        const ok = Boolean(auth[provider]?.logged_in);
+        setSubscriptionReady(ok);
+        if (!ok) timer = window.setTimeout(check, 15000);
+      } catch {
+        if (alive) timer = window.setTimeout(check, 15000);
+      }
+    };
+    check();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [connected, settings?.provider]);
+
+  const subscriptionProvider = SUBSCRIPTION_PROVIDERS.find((p) => p === settings?.provider) as
+    | SubscriptionProvider
+    | undefined;
+  const needsModelSetup =
     connected &&
     settings !== null &&
     !isGatewayMode &&
-    !settings.has_api_key &&
-    !isLocalUrl(settings.base_url || settings.effective_base_url || "");
+    settings.provider !== "mock" &&
+    (subscriptionProvider
+      ? subscriptionReady === false
+      : !settings.has_api_key && !isLocalUrl(settings.base_url || settings.effective_base_url || ""));
 
   const orbMood = !connected
     ? "offline"
@@ -946,15 +980,19 @@ export function HudApp() {
             )}
           </div>
 
-          {needsApiSetup && (
+          {needsModelSetup && (
             <div className="setup-banner">
-              <span>LLM API Key가 아직 설정되지 않았습니다</span>
+              <span>
+                {subscriptionProvider
+                  ? `${subscriptionProvider === "codex" ? "ChatGPT" : "Claude"} 구독 로그인이 필요합니다`
+                  : "AI 모델이 아직 연결되지 않았습니다"}
+              </span>
               <button
                 type="button"
                 className="setup-btn"
                 onClick={() => window.skydiveShell?.openSettings()}
               >
-                설정으로 이동 →
+                모델 연결하기 →
               </button>
             </div>
           )}
@@ -1076,7 +1114,7 @@ export function HudApp() {
           {status?.active && (status.step || 0) > 0 && (
             <span className="orb-step-badge">{status.step}</span>
           )}
-          {needsApiSetup && !status?.active && <span className="orb-alert-dot" />}
+          {needsModelSetup && !status?.active && <span className="orb-alert-dot" />}
         </button>
       </div>
     </div>
